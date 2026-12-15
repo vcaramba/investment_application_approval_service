@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: investment-approval
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/investment}
+    username: ${DB_USER:investment}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: 5672
+    username: ${RABBITMQ_USER:investment}
+    password: ${RABBITMQ_PASSWORD}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+  security:
+    user:
+      name: ${BOOTSTRAP_USER:setup}
+      password: ${BOOTSTRAP_PASSWORD}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+logging:
+  structured:
+    format:
+      console: logstash
