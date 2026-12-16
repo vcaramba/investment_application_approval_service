@@ -36,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
     "spring.datasource.password=test-only",
     "spring.rabbitmq.password=test-only",
-    "management.health.rabbit.enabled=false"
+    "management.health.rabbit.enabled=false",
+    "app.outbox.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(SecurityIntegrationTest.PostgresConfiguration.class)

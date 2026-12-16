@@ -5,7 +5,10 @@ import com.investment.approval.domain.Category;
 import com.investment.approval.domain.CostCenter;
 import com.investment.approval.domain.DecisionType;
 import com.investment.approval.domain.InvestmentApplication;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.investment.approval.dto.DecisionRequest;
+import com.investment.approval.event.outbox.OutboxRepository;
+import com.investment.approval.event.outbox.OutboxWriter;
 import com.investment.approval.exception.DecisionConflictException;
 import com.investment.approval.exception.ForbiddenOperationException;
 import com.investment.approval.exception.ResourceNotFoundException;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 
@@ -32,6 +36,7 @@ class ApprovalWorkflowTest extends AbstractRepositoryTest {
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private CostCenterRepository costCenterRepository;
     @Autowired private EntityManager entityManager;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private ApprovalService service;
     private CostCenter costCenter;
@@ -39,7 +44,8 @@ class ApprovalWorkflowTest extends AbstractRepositoryTest {
     @BeforeEach
     void setUp() {
         // Reuse the PostgreSQL-backed test transaction and existing repository setup.
-        service = new ApprovalService(applicationRepository, decisionRepository);
+        service = new ApprovalService(applicationRepository, decisionRepository,
+            new OutboxWriter(new OutboxRepository(jdbcTemplate), new ObjectMapper()));
         Category category = categoryRepository.save(new Category("Workflow Test IT"));
         costCenter = costCenterRepository.save(new CostCenter(category, "Hardware"));
     }

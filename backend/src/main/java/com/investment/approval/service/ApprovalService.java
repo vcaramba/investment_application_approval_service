@@ -6,6 +6,7 @@ import com.investment.approval.domain.InvestmentApplication;
 import com.investment.approval.dto.DecisionRequest;
 import com.investment.approval.dto.DecisionResponse;
 import com.investment.approval.dto.DecisionResultResponse;
+import com.investment.approval.event.outbox.OutboxWriter;
 import com.investment.approval.exception.DecisionConflictException;
 import com.investment.approval.exception.ForbiddenOperationException;
 import com.investment.approval.exception.ResourceNotFoundException;
@@ -28,12 +29,15 @@ public class ApprovalService {
 
     private final InvestmentApplicationRepository applicationRepository;
     private final DecisionRepository decisionRepository;
+    private final OutboxWriter outboxWriter;
 
     public ApprovalService(
             InvestmentApplicationRepository applicationRepository,
-            DecisionRepository decisionRepository) {
+            DecisionRepository decisionRepository,
+            OutboxWriter outboxWriter) {
         this.applicationRepository = applicationRepository;
         this.decisionRepository = decisionRepository;
+        this.outboxWriter = outboxWriter;
     }
 
     @Transactional
@@ -85,8 +89,13 @@ public class ApprovalService {
             application.approve();
         }
 
-        // The managed application is updated at commit by JPA dirty checking.
-        // Finalization-event persistence is added in the transactional-outbox increment.
+        // Only a transition out of PENDING creates an event. Earlier guards reject
+        // all later decisions, and the row lock serializes concurrent finalization.
+        if (!application.isPending()) {
+            outboxWriter.recordFinalization(application, receivedApprovals);
+        }
+
+        // JPA dirty checking and the JDBC outbox insert share the same transaction.
         return new DecisionResultResponse(
             application.getId(),
             application.getStatus(),

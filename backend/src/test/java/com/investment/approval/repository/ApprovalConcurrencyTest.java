@@ -5,7 +5,10 @@ import com.investment.approval.domain.Category;
 import com.investment.approval.domain.CostCenter;
 import com.investment.approval.domain.DecisionType;
 import com.investment.approval.domain.InvestmentApplication;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.investment.approval.dto.DecisionRequest;
+import com.investment.approval.event.outbox.OutboxRepository;
+import com.investment.approval.event.outbox.OutboxWriter;
 import com.investment.approval.exception.DecisionConflictException;
 import com.investment.approval.service.ApprovalService;
 
@@ -66,7 +69,8 @@ class ApprovalConcurrencyTest extends AbstractRepositoryTest {
             return new Fixture(category.getId(), center.getId(), application.getId());
         }));
 
-        ApprovalService service = new ApprovalService(applicationRepository, decisionRepository);
+        ApprovalService service = new ApprovalService(applicationRepository, decisionRepository,
+            new OutboxWriter(new OutboxRepository(jdbcTemplate), new ObjectMapper()));
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -94,6 +98,10 @@ class ApprovalConcurrencyTest extends AbstractRepositoryTest {
                 assertThat(decisionRepository.countByApplication_IdAndDecisionType(
                     fixture.applicationId(), DecisionType.APPROVE
                 )).isEqualTo(acceptedCount);
+                assertThat(jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM outbox_events WHERE application_id = ?",
+                    Long.class, fixture.applicationId()
+                )).isEqualTo(expectedStatus == ApplicationStatus.PENDING ? 0L : 1L);
             });
         } finally {
             start.countDown();
@@ -102,7 +110,7 @@ class ApprovalConcurrencyTest extends AbstractRepositoryTest {
                 throw new IllegalStateException("Decision workers did not terminate");
             }
 
-            // Committed fixtures must be removed explicitly (including future outbox rows).
+            // Committed fixtures must be removed explicitly (including outbox rows).
             tx.executeWithoutResult(status -> {
                 jdbcTemplate.update("DELETE FROM outbox_events WHERE application_id = ?",
                     fixture.applicationId());

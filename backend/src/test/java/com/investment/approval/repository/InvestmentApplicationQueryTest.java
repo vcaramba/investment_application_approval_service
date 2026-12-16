@@ -5,7 +5,10 @@ import com.investment.approval.domain.Category;
 import com.investment.approval.domain.CostCenter;
 import com.investment.approval.domain.DecisionType;
 import com.investment.approval.domain.InvestmentApplication;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.investment.approval.dto.DecisionRequest;
+import com.investment.approval.event.outbox.OutboxRepository;
+import com.investment.approval.event.outbox.OutboxWriter;
 import com.investment.approval.dto.DecisionResponse;
 import com.investment.approval.dto.InvestmentApplicationResponse;
 import com.investment.approval.exception.InvalidRequestException;
@@ -43,7 +46,8 @@ class InvestmentApplicationQueryTest extends AbstractRepositoryTest {
     @BeforeEach
     void setUp() {
         service = new InvestmentApplicationQueryService(applicationRepository, decisionRepository);
-        approvalService = new ApprovalService(applicationRepository, decisionRepository);
+        approvalService = new ApprovalService(applicationRepository, decisionRepository,
+            new OutboxWriter(new OutboxRepository(jdbcTemplate), new ObjectMapper()));
         Category category = categoryRepository.save(new Category("Query Test IT"));
         costCenter = costCenterRepository.save(new CostCenter(category, "Hardware"));
     }
