@@ -74,6 +74,114 @@ class SecurityIntegrationTest {
     }
 
     @Test
+    void shouldExposeSwaggerUiWithoutExposingProtectedApi() throws Exception {
+        mvc.perform(get("/swagger-ui.html"))
+            .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/swagger-ui/index.html"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs/swagger-config"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/applications"))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/csrf"))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/applications")
+                .with(httpBasic(REQUESTER, PASSWORD))
+                .contentType(MediaType.APPLICATION_JSON).content(applicationJson()))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldDocumentBasicAuthenticationAndCsrfOnBothWrites() throws Exception {
+        MvcResult result = mvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.components.securitySchemes.basicAuth.type").value("http"))
+            .andExpect(jsonPath("$.components.securitySchemes.basicAuth.scheme").value("basic"))
+            .andExpect(jsonPath("$.security[0].basicAuth").isArray())
+            .andReturn();
+
+        JsonNode paths = mapper.readTree(result.getResponse().getContentAsString()).path("paths");
+        assertThat(paths.size()).isEqualTo(7);
+        assertThat(paths.path("/api/v1/me").has("get")).isTrue();
+        assertThat(paths.path("/api/v1/csrf").has("get")).isTrue();
+        assertThat(paths.path("/api/v1/categories").has("get")).isTrue();
+        assertThat(paths.path("/api/v1/categories/{id}/cost-centers").has("get")).isTrue();
+        assertThat(paths.path("/api/v1/applications/{id}").has("get")).isTrue();
+
+        JsonNode collection = paths.path("/api/v1/applications");
+        JsonNode create = collection.path("post");
+        JsonNode decide = paths.path("/api/v1/applications/{id}/decisions").path("post");
+
+        for (JsonNode write : new JsonNode[] {create, decide}) {
+            assertThat(hasRequiredCsrfHeader(write)).isTrue();
+            assertThat(write.path("responses").has("401")).isTrue();
+            assertThat(write.path("responses").has("403")).isTrue();
+            JsonNode responseContent = write.path("responses").path("201").path("content");
+            assertThat(responseContent.size()).isPositive();
+            assertThat(responseContent.elements().next().path("schema").isObject()).isTrue();
+            assertThat(write.path("requestBody").path("content").has("application/json"))
+                .isTrue();
+        }
+
+        assertThat(hasRequiredCsrfHeader(collection.path("get"))).isFalse();
+        assertThat(hasRequiredCsrfHeader(paths.path("/api/v1/csrf").path("get"))).isFalse();
+    }
+
+    @Test
+    void shouldRecordDecisionUsingRealCsrfTokenAndRejectInvalidToken() throws Exception {
+        long id = createApplicationAs(REQUESTER);
+        MvcResult csrfResult = mvc.perform(get("/api/v1/csrf")
+                .with(httpBasic(APPROVER, PASSWORD)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.headerName").value("X-CSRF-TOKEN"))
+            .andExpect(jsonPath("$.token").isNotEmpty())
+            .andReturn();
+
+        MockHttpSession session = (MockHttpSession) csrfResult.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+        JsonNode token = mapper.readTree(csrfResult.getResponse().getContentAsString());
+        String header = token.path("headerName").asText();
+        String value = token.path("token").asText();
+        String body = """
+            {"decision":"REJECT","comment":"Budget unavailable"}
+            """;
+
+        mvc.perform(post("/api/v1/applications/{id}/decisions", id)
+                .session(session).with(httpBasic(APPROVER, PASSWORD))
+                .header(header, "invalid-token")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/applications/{id}/decisions", id)
+                .with(httpBasic(APPROVER, PASSWORD))
+                .header(header, value)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/applications/{id}/decisions", id)
+                .session(session).with(httpBasic(APPROVER, PASSWORD))
+                .header(header, value)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("REJECTED"))
+            .andExpect(jsonPath("$.decision.comment").value("Budget unavailable"));
+    }
+
+    private boolean hasRequiredCsrfHeader(JsonNode operation) {
+        for (JsonNode parameter : operation.path("parameters")) {
+            if ("X-CSRF-TOKEN".equals(parameter.path("name").asText())
+                    && "header".equals(parameter.path("in").asText())
+                    && parameter.path("required").asBoolean()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
     void shouldRequireAuthenticationAndRejectWrongPassword() throws Exception {
         mvc.perform(get("/api/v1/me"))
             .andExpect(status().isUnauthorized());

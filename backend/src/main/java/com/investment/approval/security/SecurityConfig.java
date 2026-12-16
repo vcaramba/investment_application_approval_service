@@ -37,6 +37,10 @@ public class SecurityConfig {
                 .csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                // Only documentation metadata and static UI assets are public.
+                .requestMatchers(HttpMethod.GET,
+                    "/swagger-ui.html", "/swagger-ui/**",
+                    "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                 .requestMatchers(HttpMethod.GET,
                     "/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers(HttpMethod.GET,

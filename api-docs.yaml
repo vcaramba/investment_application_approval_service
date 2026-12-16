@@ -1,0 +1,444 @@
+openapi: 3.1.0
+info:
+  title: Investment Application Approval API
+  description: |
+    Authenticate with HTTP Basic using Authorize.
+    To execute a write, first call GET /api/v1/csrf and copy its token
+    into X-CSRF-TOKEN. Keep the same browser session.
+    Requesters create applications; approvers record decisions.
+    Approvers can read all applications; other requesters see only their own.
+    A user may have both roles, but cannot decide on their own application.
+  version: v1
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- basicAuth: []
+paths:
+  /api/v1/applications:
+    get:
+      tags:
+      - Investment applications
+      summary: List investment applications
+      description: "Optional status filter. Zero-based page, size 1–100 (default 20).\
+        \ Newest first. Requesters see their own applications; approvers see all."
+      operationId: list
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: Page of applications
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseInvestmentApplicationResponse"
+        "400":
+          description: Invalid status or pagination
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+    post:
+      tags:
+      - Investment applications
+      summary: Create an investment application
+      description: Requires REQUESTER. The requester is the authenticated user. Required
+        approvals are calculated from the amount without currency conversion.
+      operationId: create
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        description: Token obtained from GET /api/v1/csrf in the same session
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvestmentApplicationRequest"
+        required: true
+      responses:
+        "201":
+          description: Application created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InvestmentApplicationResponse"
+        "400":
+          description: Invalid application or category/cost center
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+  /api/v1/applications/{id}/decisions:
+    post:
+      tags:
+      - Investment applications
+      summary: Approve or reject an investment application
+      description: "Requires APPROVER. A decision may include a comment. Self-decisions,\
+        \ repeat decisions and decisions on finalized applications are not allowed."
+      operationId: recordDecision
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: X-CSRF-TOKEN
+        in: header
+        description: Token obtained from GET /api/v1/csrf in the same session
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+        required: true
+      responses:
+        "201":
+          description: Decision recorded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DecisionResultResponse"
+        "400":
+          description: Invalid decision
+        "404":
+          description: Application not found
+        "409":
+          description: Application finalized or approver already decided
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+  /api/v1/me:
+    get:
+      tags:
+      - Authentication
+      summary: Get the authenticated user and roles
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CurrentUserResponse"
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+  /api/v1/csrf:
+    get:
+      tags:
+      - Authentication
+      summary: Get a CSRF token for writes
+      description: "Execute using HTTP Basic. Copy the returned token to X-CSRF-TOKEN\
+        \ on a write request, keeping the same session cookie."
+      operationId: csrf
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CsrfTokenResponse"
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+  /api/v1/categories:
+    get:
+      tags:
+      - Reference data
+      summary: List investment categories
+      operationId: getCategories
+      responses:
+        "200":
+          description: Categories
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponse"
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+  /api/v1/categories/{id}/cost-centers:
+    get:
+      tags:
+      - Reference data
+      summary: List cost centers belonging to a category
+      operationId: getCostCenters
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Cost centers
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CostCenterResponse"
+        "404":
+          description: Category not found
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+  /api/v1/applications/{id}:
+    get:
+      tags:
+      - Investment applications
+      summary: Get an application with decision history
+      description: Includes received approval count and decision history. Requesters
+        can access their own applications; approvers can access all.
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Application details
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InvestmentApplicationDetailsResponse"
+        "404":
+          description: Application not found or outside requester scope
+        "401":
+          description: Missing or invalid HTTP Basic credentials
+        "403":
+          description: Insufficient permissions or missing/invalid CSRF token on writes
+components:
+  schemas:
+    CreateInvestmentApplicationRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 0
+        description:
+          type: string
+          maxLength: 10000
+          minLength: 0
+        amount:
+          type: number
+          minimum: 0.01
+        currency:
+          type: string
+          minLength: 1
+          pattern: "[A-Z]{3}"
+        categoryId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        costCenterId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      required:
+      - amount
+      - categoryId
+      - costCenterId
+      - currency
+      - description
+      - title
+    CategoryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    CostCenterResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        categoryId:
+          type: integer
+          format: int64
+    InvestmentApplicationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        description:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        category:
+          $ref: "#/components/schemas/CategoryResponse"
+        costCenter:
+          $ref: "#/components/schemas/CostCenterResponse"
+        requester:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+        requiredApprovals:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+    DecisionRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+        comment:
+          type: string
+          maxLength: 2000
+          minLength: 0
+      required:
+      - decision
+    DecisionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        approver:
+          type: string
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    DecisionResultResponse:
+      type: object
+      properties:
+        applicationId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+        requiredApprovals:
+          type: integer
+          format: int32
+        receivedApprovals:
+          type: integer
+          format: int64
+        decision:
+          $ref: "#/components/schemas/DecisionResponse"
+    CurrentUserResponse:
+      type: object
+      properties:
+        username:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+    CsrfTokenResponse:
+      type: object
+      properties:
+        headerName:
+          type: string
+        token:
+          type: string
+    PageResponseInvestmentApplicationResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvestmentApplicationResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        first:
+          type: boolean
+        last:
+          type: boolean
+    InvestmentApplicationDetailsResponse:
+      type: object
+      properties:
+        application:
+          $ref: "#/components/schemas/InvestmentApplicationResponse"
+        receivedApprovals:
+          type: integer
+          format: int64
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DecisionResponse"
+  securitySchemes:
+    basicAuth:
+      type: http
+      description: Database-backed username and password
+      scheme: basic

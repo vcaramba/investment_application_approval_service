@@ -1,3 +1,10 @@
+springdoc:
+  paths-to-match: /api/v1/**
+  override-with-generic-response: false
+  swagger-ui:
+    persist-authorization: false
+    disable-swagger-default-url: true
+
 spring:
   application:
     name: investment-approval

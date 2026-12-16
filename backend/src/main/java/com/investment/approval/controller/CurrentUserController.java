@@ -1,5 +1,9 @@
 package com.investment.approval.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import java.util.List;
 
 import org.springframework.http.CacheControl;
@@ -9,11 +13,13 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Authentication")
 @RestController
 public class CurrentUserController {
 
+    @Operation(summary = "Get the authenticated user and roles")
     @GetMapping("/api/v1/me")
-    public ResponseEntity<CurrentUserResponse> me(Authentication authentication) {
+    public ResponseEntity<CurrentUserResponse> me(@Parameter(hidden = true) Authentication authentication) {
         List<String> roles = authentication.getAuthorities().stream()
             .map(GrantedAuthority::getAuthority)
             .filter(authority -> authority.startsWith("ROLE_"))

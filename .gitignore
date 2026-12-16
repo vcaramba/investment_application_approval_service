@@ -58,6 +58,3 @@ docker-compose.override.yml
 .DS_Store
 Thumbs.db
 Desktop.ini
-
-# TODO: Documentation in progress, uncomment later
-docs/
