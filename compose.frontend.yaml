@@ -1,0 +1,12 @@
+# Merge with the existing compose.yaml. Existing backend, PostgreSQL and
+# RabbitMQ configuration is deliberately not duplicated or overwritten.
+services:
+  frontend:
+    profiles: [app]
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:4200:80"
+    depends_on:
+      backend:
+        condition: service_started

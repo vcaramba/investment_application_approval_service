@@ -1,13 +1,14 @@
 # Architecture and design decisions
 
-This document describes the implemented backend. Angular is the planned frontend;
-its implementation and deployment instructions will be documented after integration.
+This document describes the backend and Angular frontend. See
+[frontend design](frontend.md) for client-side decisions and deployment.
 
 ## System overview
 
 ```mermaid
 flowchart TD
-    UI[Angular frontend - planned] --> REST[REST API]
+    UI[Angular frontend] --> Proxy[Same-origin development proxy or Nginx]
+    Proxy --> REST[REST API]
     Client[Local API client] --> REST
     REST --> SEC[Spring Security]
     SEC --> Ctrl[Controllers and DTO validation]
@@ -114,6 +115,8 @@ a highly available deployment. See [notification design](notification-outbox.md)
 | HTTP Basic and JDBC users | Small two-role system; avoids custom token issuance and account-management infrastructure. Requires HTTPS outside loopback-only demo use. See [security](security.md). |
 | RabbitMQ instead of Kafka | Durable asynchronous notification messages, not a replayable event-stream platform. Adds a broker dependency and requires retry/idempotency handling. |
 | Transactional outbox instead of direct publish | Atomic local business change and event persistence; eventual rather than immediate publication, with possible duplicate delivery. |
+| Angular, standalone components and Signals | Typed forms and small services without an additional state/UI framework. The client uses relative REST URLs and does not duplicate backend approval rules. |
+| Same-origin reverse proxy | Basic authentication and the session-backed CSRF token can work without relaxing CORS; deploy Nginx with the frontend container. |
 | Offset pagination | Straightforward stable API and deterministic sort; very large page offsets can be inefficient. |
 
 ## Observability and limitations
@@ -126,11 +129,16 @@ See [notification design](notification-outbox.md) for operational details.
 The backend has no FX conversion, account registration/reset, reference-data
 administration, external notification consumer, exactly-once delivery, outbox
 retention policy, production identity provider or broker high availability.
-Frontend integration, full deployment verification and the final README are
-separate work. Do not treat the local demo credentials as production accounts.
+The frontend implements the requester and approver workflow; it does not
+administer user accounts or consume notifications. Real-stack deployment
+verification is a separate manual check. Do not treat the local demo
+credentials as production accounts.
 
 ## Related documents
 
+- [Frontend](frontend.md)
+- [Frontend startup and tests](../frontend/README.md)
+- [OpenAPI / Swagger UI](openapi.md)
 - [Local development](local-development.md)
 - [Application creation](ia-creation.md)
 - [Approval workflow](approval-workflow.md)

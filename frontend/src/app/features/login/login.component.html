@@ -1,0 +1,27 @@
+<section class="login-layout">
+  <article class="login-card">
+    <div class="brand-mark login-mark" aria-hidden="true">IA</div>
+    <h1>Investment Approval</h1>
+    <p class="muted">Sign in to your account</p>
+    <form class="stack" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" formControlName="username" autocomplete="username" required>
+        @if (form.controls.username.touched && form.controls.username.invalid) {
+          <small class="field-error">Enter a valid username.</small>
+        }
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" formControlName="password" autocomplete="current-password" required>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <small class="field-error">Enter your password.</small>
+        }
+      </div>
+      @if (error()) { <p class="alert error" role="alert">{{ error() }}</p> }
+      <button type="submit" class="button primary wide" [disabled]="busy()">
+        {{ busy() ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+  </article>
+</section>

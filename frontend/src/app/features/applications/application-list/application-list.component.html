@@ -1,0 +1,86 @@
+<div class="page-heading">
+  <div>
+    <h1>{{ auth.hasRole('APPROVER') ? 'Investment applications' : 'My applications' }}</h1>
+    <p class="muted">View investment requests and their current status.</p>
+  </div>
+  @if (auth.hasRole('REQUESTER')) {
+    <a class="button primary" routerLink="/applications/new"><span aria-hidden="true">+</span> New application</a>
+  }
+</div>
+
+<section class="panel" aria-label="Applications">
+  <div class="toolbar">
+    <div class="filter-field">
+      <label for="status">Status</label>
+      <select id="status" #statusInput [value]="status()" (change)="changeStatus(statusInput.value)">
+        <option value="">All statuses</option>
+        <option value="PENDING">Pending</option>
+        <option value="APPROVED">Approved</option>
+        <option value="REJECTED">Rejected</option>
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="page-size">Rows per page</label>
+      <select id="page-size" #sizeInput [value]="size()" (change)="changeSize(sizeInput.value)">
+        <option value="10">10</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+    <button class="button secondary refresh" type="button" (click)="load()" [disabled]="loading()">Refresh</button>
+  </div>
+
+  @if (loading()) {
+    <div class="empty" role="status">Loading applications…</div>
+  } @else if (error()) {
+    <div class="empty">
+      <p class="alert error" role="alert">{{ error() }}</p>
+      <button type="button" class="button secondary" (click)="load()">Try again</button>
+    </div>
+  } @else if (result(); as data) {
+    @if (data.content.length === 0) {
+      <div class="empty">
+        <h2>No applications found</h2>
+        <p class="muted">Try another status filter or create a new application if you have permission.</p>
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Application</th>
+              <th scope="col">Requester</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Required approvals</th>
+              <th scope="col">Status</th>
+              <th scope="col">Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (application of data.content; track application.id) {
+              <tr>
+                <td>
+                  <a class="application-link" [routerLink]="['/applications', application.id]">{{ application.title }}</a>
+                  <span class="subline">#{{ application.id }} · {{ application.category.name }}</span>
+                </td>
+                <td>{{ application.requester }}</td>
+                <td class="numeric nowrap">{{ application.amount | number:'1.2-2' }} {{ application.currency }}</td>
+                <td class="numeric">{{ application.requiredApprovals }}</td>
+                <td><app-status-badge [status]="application.status" /></td>
+                <td class="nowrap">{{ application.createdAt | date:'dd MMM yyyy' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="pagination">
+      <span class="muted">{{ data.totalElements }} {{ data.totalElements === 1 ? 'application' : 'applications' }}</span>
+      <div class="pagination-controls">
+        <button type="button" class="button secondary small" (click)="movePage(-1)" [disabled]="data.first">Previous</button>
+        <span class="numeric">Page {{ data.totalPages === 0 ? 0 : data.page + 1 }} of {{ data.totalPages }}</span>
+        <button type="button" class="button secondary small" (click)="movePage(1)" [disabled]="data.last || data.totalPages === 0">Next</button>
+      </div>
+    </div>
+  }
+</section>

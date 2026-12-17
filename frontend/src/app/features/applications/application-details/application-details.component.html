@@ -1,0 +1,108 @@
+<a class="back-link" routerLink="/applications">← Back to applications</a>
+@if (message()) { <p class="alert success" role="status">{{ message() }}</p> }
+@if (error()) { <p class="alert error" role="alert">{{ error() }}</p> }
+@if (loading()) {
+  <section class="panel empty" role="status">Loading application…</section>
+} @else if (details(); as data) {
+  <div class="page-heading">
+    <div>
+      <p class="muted application-number">Application #{{ data.application.id }}</p>
+      <h1>{{ data.application.title }}</h1>
+    </div>
+    <div class="heading-actions">
+      <app-status-badge [status]="data.application.status" />
+      <button class="button secondary" type="button" [disabled]="busy()" (click)="reload()">Refresh</button>
+    </div>
+  </div>
+
+  <div class="details-layout">
+    <section class="panel detail-panel">
+      <h2>Investment details</h2>
+      <p class="muted amount-label">Amount</p>
+      <p class="investment-amount numeric">{{ data.application.amount | number:'1.2-2' }} <span>{{ data.application.currency }}</span></p>
+      <dl class="details-grid">
+        <div><dt>Requester</dt><dd>{{ data.application.requester }}</dd></div>
+        <div><dt>Created</dt><dd>{{ data.application.createdAt | date:'dd MMM yyyy, HH:mm' }}</dd></div>
+        <div><dt>Category</dt><dd>{{ data.application.category.name }}</dd></div>
+        <div><dt>Cost center</dt><dd>{{ data.application.costCenter.name }}</dd></div>
+      </dl>
+      <div class="description"><h3>Description</h3><p>{{ data.application.description }}</p></div>
+    </section>
+
+    <section class="panel detail-panel">
+      <h2>Approval progress</h2>
+      <p class="progress-label numeric"><strong>{{ data.receivedApprovals }}</strong> / {{ data.application.requiredApprovals }} approvals</p>
+      <div class="progress-track" role="progressbar"
+        [attr.aria-valuenow]="data.receivedApprovals"
+        [attr.aria-valuemax]="data.application.requiredApprovals"
+        aria-valuemin="0" aria-label="Received approvals">
+        <div class="progress-fill" [class.rejected-progress]="data.application.status === 'REJECTED'" [style.width.%]="progress()"></div>
+      </div>
+      @if (data.application.status === 'PENDING') {
+        <p class="muted">{{ data.application.requiredApprovals - data.receivedApprovals }} more {{ data.application.requiredApprovals - data.receivedApprovals === 1 ? 'approval' : 'approvals' }} required.</p>
+      } @else if (data.application.status === 'APPROVED') {
+        <p class="muted">All required approvals have been received.</p>
+      } @else {
+        <p class="muted">The application has been rejected.</p>
+      }
+
+      @if (auth.hasRole('APPROVER')) {
+        <div class="decision-form">
+          @if (restriction(); as reason) {
+            <p class="muted">{{ reason }}</p>
+          } @else {
+            <h3>Record decision</h3>
+            <div class="field">
+              <label for="comment">Comment (optional)</label>
+              <textarea id="comment" rows="3" [formControl]="comment" maxlength="2000"
+                [attr.readonly]="busy() || pendingDecision() !== null ? '' : null"></textarea>
+              @if (comment.invalid) { <small class="field-error">Limit your comment to 2,000 characters.</small> }
+            </div>
+            @if (pendingDecision(); as decision) {
+              <div class="confirm-box" role="group" aria-label="Confirm decision">
+                <p>{{ decision === 'REJECT' ? 'Reject this investment? Rejection immediately finalizes the application.' : 'Confirm your approval? Decisions cannot be changed.' }}</p>
+                <div class="decision-actions">
+                  <button type="button" class="button secondary" [disabled]="busy()" (click)="cancelConfirmation()">Cancel</button>
+                  <button type="button" class="button" [class.approve]="decision === 'APPROVE'" [class.danger]="decision === 'REJECT'"
+                    [disabled]="busy()" (click)="recordDecision()">{{ busy() ? 'Saving…' : (decision === 'APPROVE' ? 'Confirm approval' : 'Confirm rejection') }}</button>
+                </div>
+              </div>
+            } @else {
+              <div class="decision-actions">
+                <button type="button" class="button approve" [disabled]="busy()" (click)="confirm('APPROVE')">Approve</button>
+                <button type="button" class="button danger-outline" [disabled]="busy()" (click)="confirm('REJECT')">Reject</button>
+              </div>
+            }
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <section class="panel history-panel">
+    <div class="section-header"><h2>Decision history</h2><span class="muted">{{ data.decisions.length }} {{ data.decisions.length === 1 ? 'decision' : 'decisions' }}</span></div>
+    @if (data.decisions.length === 0) {
+      <p class="empty muted">No decisions recorded yet.</p>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th scope="col">Approver</th><th scope="col">Decision</th><th scope="col">Comment</th><th scope="col">Recorded</th></tr></thead>
+          <tbody>
+            @for (decision of data.decisions; track decision.id) {
+              <tr>
+                <td>{{ decision.approver }}</td>
+                <td><span class="status-badge" [class.approved]="decision.decision === 'APPROVE'" [class.rejected]="decision.decision === 'REJECT'">{{ decision.decision }}</span></td>
+                <td class="comment-cell">{{ decision.comment || '—' }}</td>
+                <td class="nowrap">{{ decision.createdAt | date:'dd MMM yyyy, HH:mm' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+} @else {
+  <section class="panel empty">
+    <button class="button secondary" type="button" (click)="reload()">Try again</button>
+  </section>
+}

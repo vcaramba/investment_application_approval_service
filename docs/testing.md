@@ -20,7 +20,23 @@ For Maven's full configured verification lifecycle:
 Check BUILD SUCCESS and zero failures/errors. Surefire reports are written under
 `backend/target/surefire-reports/` (or `target/surefire-reports/` while inside backend).
 
-## Test strategy and scenarios
+## Run the frontend suite
+
+From the repository root (Node.js 24 LTS):
+
+```powershell
+cd frontend
+npm ci
+npm test
+npm run build
+```
+
+The Angular TestBed and Vitest suite tests authentication and CSRF interceptors,
+application forms and dependent reference data, server-side pagination, and
+decision authorization affordances and history refresh with mocked HTTP.
+See [frontend design](frontend.md) and the [manual workflow](../frontend/README.md).
+
+## Backend test strategy and scenarios
 
 | Area | Test classes / behavior |
 | --- | --- |
@@ -29,7 +45,7 @@ Check BUILD SUCCESS and zero failures/errors. Surefire reports are written under
 | Workflow | DecisionControllerTest, ApprovalWorkflowTest: status transitions, rejection, duplicate decisions, self-decision and immutable final status. |
 | Concurrency | ApprovalConcurrencyTest: independent transactions and simultaneous decisions, committed result and outbox uniqueness. |
 | Query | InvestmentApplicationQueryControllerTest, InvestmentApplicationQueryTest: ownership, status filters, pagination, deterministic ordering and decision history. |
-| Security | SecurityIntegrationTest: real JDBC accounts, BCrypt, HTTP Basic, different roles, disabled account, CSRF, dual-role workflow and actuator restrictions. |
+| Security | SecurityIntegrationTest: real JDBC accounts, BCrypt, HTTP Basic, different roles, disabled account, CSRF, dual-role workflow, actuator restrictions and OpenAPI/Swagger documentation access and CSRF requirements. |
 | Transactional outbox | OutboxIntegrationTest: real PostgreSQL and Spring transaction proxy, finalization-only events, coordinated rollback, failed insert, retry with stable event ID, sent state and concurrent relay locking. |
 | RabbitMQ | RabbitMqEventPublisherTest: real broker, publisher confirmation of persistent JSON and unroutable return. |
 | Publisher failure | RabbitMqPublisherFailureTest: deterministic mocked negative confirmation, timeout and missing returns configuration. |

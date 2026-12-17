@@ -1,0 +1,24 @@
+@if (auth.user(); as user) {
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a routerLink="/applications" class="brand">
+        <span class="brand-mark" aria-hidden="true">IA</span>
+        Investment Approval
+      </a>
+      <div class="account">
+        <div class="account-identity">
+          <strong>{{ user.username }}</strong>
+          <div class="role-list">
+            @for (role of user.roles; track role) {
+              <span class="role-chip">{{ role }}</span>
+            }
+          </div>
+        </div>
+        <button type="button" class="sign-out" (click)="signOut()">Sign out</button>
+      </div>
+    </div>
+  </header>
+}
+<main [class.workspace]="auth.authenticated()" [class.auth-workspace]="!auth.authenticated()">
+  <router-outlet />
+</main>

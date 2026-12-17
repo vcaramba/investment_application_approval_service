@@ -99,9 +99,10 @@ Use the header name returned by the endpoint rather than hardcoding one.
 For write requests, send Basic credentials, the returned CSRF header/token,
 and the same session cookie. Do not mix sessions between users. The
 `api-session.ps1` helper implements this flow for local testing.
-See [smoke tests](smoke-tests.md) and [Swagger UI](openapi.md). Angular should use an appropriate same-origin
-development proxy/deployment setup; do not disable CSRF merely to simplify a
-client or store Basic credentials in localStorage.
+See [smoke tests](smoke-tests.md) and [Swagger UI](openapi.md). The Angular
+frontend uses a same-origin development proxy or Nginx, keeps Basic
+credentials in memory, and obtains a CSRF token before each write.
+See [frontend design](frontend.md). No backend CSRF exception is introduced.
 
 ## API documentation
 

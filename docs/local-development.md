@@ -6,8 +6,7 @@
 - Git and Docker Desktop with Docker Compose.
 - Maven Wrapper committed in `backend/`; a separately installed Maven is
   not required for normal builds.
-- Node.js and npm for the planned Angular frontend; frontend instructions
-  will be added after implementation.
+- Node.js 24 LTS and npm for the Angular frontend.
 
 All commands start from the repository root unless stated otherwise.
 
@@ -39,6 +38,7 @@ Wait until both containers are healthy.
 | RabbitMQ AMQP | localhost:5672 |
 | RabbitMQ Management UI | http://localhost:15672 |
 | Backend (local development) | http://localhost:8080 |
+| Frontend | http://localhost:4200 |
 
 The Compose infrastructure ports are bound to loopback. Management UI credentials
 are the configured RabbitMQ username (starter default `investment`) and broker
@@ -126,13 +126,46 @@ docker compose logs -f backend
 ```
 
 Wait for startup/migrations and execute the same local-only seed step if needed.
-This option currently covers the backend and infrastructure; full frontend
-container deployment and final delivery verification remain separate work.
+This command starts the backend and infrastructure. To include the frontend,
+use the Compose extension described below.
 Do not run both local and containerized backends on port 8080.
+
+## Start the Angular frontend locally
+
+Keep the backend running. Open another terminal at the repository root:
+
+```powershell
+cd frontend
+npm ci
+npm start
+```
+
+Open http://localhost:4200 and authenticate using a seeded local demo account.
+The Angular development proxy forwards API requests to the backend port 8080.
+
+## Run the full stack in containers
+
+Stop local frontend and backend processes first. From the repository root:
+
+```powershell
+docker compose -f compose.yaml -f compose.frontend.yaml --profile app up -d --build
+docker compose -f compose.yaml -f compose.frontend.yaml --profile app ps
+```
+
+The frontend is served by Nginx on http://localhost:4200. If needed, wait for
+Flyway migrations and run the local demo seed. See
+[frontend startup and tests](../frontend/README.md).
+
+To stop this combined stack without deleting local data:
+
+```powershell
+docker compose -f compose.yaml -f compose.frontend.yaml --profile app down
+```
 
 ## Tests and smoke tests
 
 - [Automated tests and build commands](testing.md)
+- [Frontend tests and manual UI walkthrough](../frontend/README.md)
 - [Manual end-to-end scenarios](smoke-tests.md)
 
 ## Stop and reset

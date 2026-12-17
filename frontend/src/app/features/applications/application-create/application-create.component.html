@@ -1,0 +1,72 @@
+<a class="back-link" routerLink="/applications">← Back to applications</a>
+<div class="page-heading">
+  <div><h1>New investment application</h1><p class="muted">Enter the investment details for approval.</p></div>
+</div>
+<section class="panel form-panel">
+  <form [formGroup]="form" class="stack" (ngSubmit)="submit()" novalidate>
+    <fieldset [disabled]="busy()" class="stack">
+      <div class="field">
+        <label for="title">Title</label>
+        <input id="title" formControlName="title" placeholder="e.g. Laptop replacement" maxlength="200" required>
+        @if (fieldInvalid('title')) { <small class="field-error">Enter a title of up to 200 characters.</small> }
+      </div>
+      <div class="field">
+        <label for="description">Description</label>
+        <textarea id="description" rows="5" formControlName="description" maxlength="10000" required></textarea>
+        @if (fieldInvalid('description')) { <small class="field-error">Enter a description of up to 10,000 characters.</small> }
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="amount">Amount</label>
+          <input id="amount" inputmode="decimal" formControlName="amount" placeholder="1500.00" required>
+          <small class="muted">Use a decimal point, up to 2 decimal places.</small>
+          @if (fieldInvalid('amount')) { <small class="field-error">Enter an amount between 0.01 and 9,999,999,999.99.</small> }
+        </div>
+        <div class="field">
+          <label for="currency">Currency</label>
+          <input id="currency" formControlName="currency" maxlength="3" list="currencies" required style="text-transform: uppercase">
+          <datalist id="currencies">
+            <option value="EUR"></option><option value="USD"></option><option value="GBP"></option><option value="CHF"></option>
+            <option value="SEK"></option><option value="NOK"></option><option value="PLN"></option><option value="JPY"></option>
+          </datalist>
+          <small class="muted">Three-letter currency code (ISO 4217).</small>
+          @if (fieldInvalid('currency')) { <small class="field-error">Use a three-letter currency code.</small> }
+        </div>
+        <div class="field">
+          <label for="category">Category</label>
+          <select id="category" formControlName="categoryId" required>
+            <option [ngValue]="null">{{ loadingCategories() ? 'Loading categories…' : 'Select category' }}</option>
+            @for (category of categories(); track category.id) {
+              <option [ngValue]="category.id">{{ category.name }}</option>
+            }
+          </select>
+          @if (fieldInvalid('categoryId')) { <small class="field-error">Select a category.</small> }
+        </div>
+        <div class="field">
+          <label for="cost-center">Cost center</label>
+          <select id="cost-center" formControlName="costCenterId" required>
+            <option [ngValue]="null">{{ loadingCenters() ? 'Loading…' : 'Select cost center' }}</option>
+            @for (center of costCenters(); track center.id) {
+              <option [ngValue]="center.id">{{ center.name }}</option>
+            }
+          </select>
+          @if (fieldInvalid('costCenterId')) { <small class="field-error">Select a cost center.</small> }
+          @if (form.controls.categoryId.value !== null && !loadingCenters() && costCenters().length === 0 && !referenceError()) {
+            <small class="muted">No cost centers available for this category.</small>
+          }
+        </div>
+      </div>
+    </fieldset>
+    @if (referenceError()) {
+      <p class="alert error" role="alert">{{ referenceError() }}</p>
+      <button class="button secondary" type="button" (click)="loadCategories(); form.controls.categoryId.setValue(null)">Reload reference data</button>
+    }
+    @if (error()) { <p class="alert error" role="alert">{{ error() }}</p> }
+    <div class="form-actions">
+      <a routerLink="/applications" class="button secondary">Cancel</a>
+      <button class="button primary" type="submit" [disabled]="busy() || loadingCategories() || loadingCenters()">
+        {{ busy() ? 'Submitting…' : 'Submit application' }}
+      </button>
+    </div>
+  </form>
+</section>
