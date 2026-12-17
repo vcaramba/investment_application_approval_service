@@ -1,14 +1,17 @@
-# REST API documentation (OpenAPI / Swagger UI)
+# REST API Documentation — OpenAPI / Swagger UI
 
-Swagger UI is a development/demo client for the REST API, not the Angular
-application and not an authentication or authorization mechanism. springdoc
-generates the OpenAPI specification from the actual Spring MVC controllers,
-request/response DTOs, validation annotations and explicit API descriptions.
+## Overview
 
-## Installation
+The service uses springdoc-openapi to generate the OpenAPI specification
+from Spring MVC controllers, request/response DTOs, validation annotations
+and explicit API descriptions.
 
-This patch targets the existing Spring Boot 3.5.x / Spring MVC backend.
-In `backend/pom.xml`, add the following inside the existing `<dependencies>`:
+Swagger UI provides an interactive interface for exploring and testing
+the REST API independently of the Angular frontend.
+
+## Dependencies
+
+The following dependency is configured in `backend/pom.xml`:
 
 ```xml
 <dependency>
@@ -18,14 +21,12 @@ In `backend/pom.xml`, add the following inside the existing `<dependencies>`:
 </dependency>
 ```
 
-Do not replace your existing POM: keep Testcontainers, Spring Security,
-Flyway, RabbitMQ and all existing dependencies. The springdoc 2.x line is
-for Spring Boot 3.x; springdoc 3.x is for Spring Boot 4.x.
-See the [springdoc documentation](https://springdoc.org/).
+The springdoc 2.x release line is compatible with Spring Boot 3.x.
 
-Merge the following top-level properties into
-`backend/src/main/resources/application.yml` (do not duplicate an existing
-`springdoc:` key or replace the current configuration):
+## Configuration
+
+OpenAPI is configured in
+`backend/src/main/resources/application.yml`:
 
 ```yaml
 springdoc:
@@ -36,139 +37,178 @@ springdoc:
     disable-swagger-default-url: true
 ```
 
-Only copy the `backend/src/` and optionally `docs/` files from the patch
-into the corresponding directories in your repository. Review any local
-changes before replacing the listed controllers, SecurityConfig and
-SecurityIntegrationTest. No new database migration, broker or frontend
-dependency is needed.
+| Property | Purpose |
+| --- | --- |
+| `paths-to-match` | Restricts the documented endpoints to the business REST API |
+| `override-with-generic-response` | Prevents unrelated global exception responses from being automatically added to every operation |
+| `persist-authorization` | Prevents Swagger UI from persisting authorization across page reloads |
+| `disable-swagger-default-url` | Disables the default demonstration API specification |
 
-## Run locally
+## Implementation
 
-From the repository root, start the usual infrastructure:
+`OpenApiConfig` defines the API metadata, HTTP Basic security scheme
+and security requirements.
 
-```powershell
-docker compose up -d postgres rabbitmq
-cd backend
-.\scripts\run-local.ps1
-```
+An `OpenApiCustomizer` documents the required `X-CSRF-TOKEN`
+header for POST operations and common authentication and authorization
+response codes.
 
-Once Flyway migrations have completed and demo users have been seeded, open:
+REST controllers use OpenAPI annotations to describe operations,
+parameters, expected responses and business restrictions.
+
+OpenAPI documentation describes the existing REST contract. It does
+not enforce authentication, authorization or business rules itself.
+
+## Available Endpoints
+
+Once the backend is running, the documentation is available at:
 
 | URL | Purpose |
 | --- | --- |
-| http://localhost:8080/swagger-ui.html | Interactive Swagger UI |
-| http://localhost:8080/v3/api-docs | OpenAPI JSON |
-| http://localhost:8080/v3/api-docs.yaml | OpenAPI YAML |
+| [Swagger UI](http://localhost:8080/swagger-ui.html) | Interactive REST API documentation |
+| [OpenAPI JSON](http://localhost:8080/v3/api-docs) | Machine-readable JSON specification |
+| [OpenAPI YAML](http://localhost:8080/v3/api-docs.yaml) | Machine-readable YAML specification |
 
-These URLs assume the usual backend port 8080.
+See [Local development](local-development.md) or the
+[main README](../README.md) for application startup instructions.
 
-## Security model
+## Security Model
 
-- Only GET requests to the Swagger UI assets and OpenAPI documentation routes
-  are newly permitted without credentials. Documentation exposes API metadata,
-  not application records or credentials.
-- Business endpoints retain HTTP Basic authentication on every request.
-- Spring Security retains the existing REQUESTER/APPROVER authorization
-  rules, and services retain object-level ownership and self-decision checks.
-- All existing CSRF protection remains active. Writes require the CSRF token
-  from the authenticated endpoint and its corresponding HTTP session cookie.
-- Swagger UI does not persist authorization on reload. The application does
-  not add a login endpoint or a JWT mechanism.
+Swagger UI and the OpenAPI specification are accessible without
+authentication for convenient local development and review.
 
-The OpenAPI Basic scheme adds the Authorize button. The required
-`X-CSRF-TOKEN` header is documented for the two POST operations by an
-`OpenApiCustomizer`. It is deliberately entered manually because the API
-uses `HttpSessionCsrfTokenRepository`, not a JavaScript-readable CSRF cookie.
-No backend CSRF exception, token repository change or custom Swagger
-JavaScript is required.
+Only GET requests to the documentation endpoints and Swagger UI
+resources are permitted publicly.
 
-## Try the complete workflow from Swagger UI
+Business endpoints remain protected by:
 
-1. Open Swagger UI and click **Authorize**. Enter the local account
-   `requester1` and password `LocalDemo-requester1!` (only if you used the
-   original demo seed and have not changed its password). Confirm and close.
-2. Execute GET `/api/v1/me`. It should return the username and REQUESTER role.
-3. Execute GET `/api/v1/categories` and then GET
-   `/api/v1/categories/{id}/cost-centers`. Note the selected category ID and
-   one cost center ID belonging to it.
-4. Execute GET `/api/v1/csrf`. Copy the value of the response's `token`,
-   without surrounding JSON quotes. The response also specifies
-   `headerName` (`X-CSRF-TOKEN`). The browser retains the session cookie.
-5. Expand POST `/api/v1/applications`, click **Try it out**, paste the token
-   into the required `X-CSRF-TOKEN` header field, and set the JSON body.
-   For example (replace the IDs with the values from step 3):
+- HTTP Basic authentication.
+- Spring Security role-based authorization.
+- Object-level access restrictions.
+- Backend business validation.
+- CSRF protection for write operations.
 
-   ```json
-   {
-     "title": "Laptop replacement",
-     "description": "Replacement of old equipment",
-     "amount": 500.00,
-     "currency": "EUR",
-     "categoryId": 1,
-     "costCenterId": 1
-   }
-   ```
+Swagger UI does not bypass any existing security rules.
 
-   Execute: expect HTTP 201 and a PENDING application requiring one approval.
-   Save the returned application ID.
-6. In Authorize, remove the requester authorization and authorize as
-   `approver2` / `LocalDemo-approver2!`. Verify GET `/api/v1/me`.
-   Fetch GET `/api/v1/csrf` again, using the current browser session and
-   approver credentials.
-7. Expand POST `/api/v1/applications/{id}/decisions`, enter the application ID,
-   paste the current token in the header field, and enter:
+## HTTP Basic Authentication
 
-   ```json
-   {
-     "decision": "APPROVE",
-     "comment": "Budget confirmed"
-   }
-   ```
+The OpenAPI security scheme uses HTTP Basic authentication.
+The Swagger UI **Authorize** button allows users to provide their
+credentials when executing protected API requests.
 
-   Expect HTTP 201 and APPROVED. One REJECT would instead finalize the
-   application as REJECTED. Approver-only accounts cannot create applications.
-8. Execute GET `/api/v1/applications/{id}` to read the final status and
-   decision history. Also try GET `/api/v1/applications` with
-   status APPROVED, page 0 and size 20.
+Authentication is verified independently for each request.
 
-If a write returns 403, check the selected user's role, session cookie and
-CSRF token. Fetch a fresh token if the session changed or expired. A fresh
-token is not a substitute for the correct role. Swagger UI must use the
-same origin as the backend; do not copy it to a different host or disable
-CSRF to make it work. Basic authentication is suitable for the local demo;
-use HTTPS outside loopback-only local development. Demo passwords are public
-local-only credentials, not production credentials.
+The authenticated user's identity and authorities are retrieved
+from PostgreSQL through Spring Security JDBC authentication.
 
-## Automated tests
+Swagger UI does not persist authorization on page reload.
 
-With Docker Desktop running, from `backend/`:
+For details about authentication and access rules, see
+[Authentication and authorization](security.md).
+
+## CSRF Protection
+
+The backend uses `HttpSessionCsrfTokenRepository` to store the
+CSRF token in an HTTP session.
+
+Before executing a POST request, a Swagger UI user must:
+
+1. Authenticate using HTTP Basic authentication.
+2. Execute `GET /api/v1/csrf`.
+3. Copy the returned token.
+4. Insert the token into the `X-CSRF-TOKEN` header field
+   of the POST operation.
+5. Keep the same browser session.
+
+The browser automatically handles the corresponding session cookie.
+
+The OpenAPI customizer documents the CSRF header as a required
+parameter for both write operations:
+
+- `POST /api/v1/applications`
+- `POST /api/v1/applications/{id}/decisions`
+
+CSRF protection is deliberately retained rather than disabled
+to simplify Swagger UI usage.
+
+The token is entered manually because the backend uses a
+session-backed CSRF token rather than a JavaScript-readable
+CSRF cookie.
+
+No custom Swagger JavaScript or backend CSRF exception is required.
+
+## HTTP Response Codes
+
+| Status | Meaning |
+| --- | --- |
+| 200 OK | Successful read operation |
+| 201 Created | Investment application or decision created |
+| 400 Bad Request | Invalid input or validation failure |
+| 401 Unauthorized | Missing or invalid authentication |
+| 403 Forbidden | Insufficient permissions, invalid CSRF token or prohibited self-decision |
+| 404 Not Found | Resource does not exist or is outside the requester's access scope |
+| 409 Conflict | Duplicate decision or application already finalized |
+
+A POST request without a valid CSRF token may return 403 before
+authentication is evaluated.
+
+## Automated Tests
+
+The OpenAPI and Swagger integration is covered by
+`SecurityIntegrationTest`.
+
+Run the focused tests from the `backend` directory:
 
 ```powershell
 .\mvnw.cmd "-Dtest=SecurityIntegrationTest" test
-.\mvnw.cmd clean verify
 ```
 
-The existing PostgreSQL-backed MockMvc security integration test retains
-all earlier cases and includes three new cases:
+The tests verify that:
 
-- Swagger UI, swagger-config and the OpenAPI JSON are accessible, but
-  protected API routes and POST validation still enforce authentication/CSRF.
-- The generated specification contains the Basic scheme, all seven API
-  paths, the required CSRF header on both writes, success response schemas
-  and security errors. GET operations do not require the CSRF header.
-- With real Basic credentials and the actual CSRF endpoint, an approver
-  cannot record a decision using an invalid token or a token without its
-  session. The correct token/session pair permits a legitimate rejection
-  with a comment.
+- Swagger UI and OpenAPI documentation are accessible.
+- Business endpoints remain protected.
+- The generated specification contains the HTTP Basic security scheme.
+- The implemented API operations are documented.
+- Both POST operations require a CSRF header in the specification.
+- Missing or invalid CSRF tokens are rejected by the backend.
+- Valid credentials and a valid CSRF token allow authorized operations.
+- A CSRF token cannot be used without its associated session.
 
-The original integration tests also cover the real CSRF token for creating
-applications, role restrictions, ownership and dual-role self-decisions.
+For the complete test strategy, see [Automated testing](testing.md).
 
-## Production consideration
+## Manual End-to-End Testing
 
-Swagger is deliberately open for local review. On a shared/production
-deployment, restrict documentation access or disable the OpenAPI and UI
-endpoints:
+See [Manual Swagger E2E testing](swagger.md) for a complete walkthrough,
+including:
+
+- Requester authentication.
+- Reference data retrieval.
+- CSRF token acquisition.
+- Investment application creation.
+- Status filtering and pagination.
+- Approval by two distinct approvers.
+- Decision history verification.
+- Negative security and business-rule scenarios.
+
+## Design Decisions and Trade-offs
+
+- OpenAPI documentation is generated from the implementation
+  rather than maintaining a separate static specification manually.
+- Swagger UI is enabled for local development and review.
+- Existing HTTP Basic authentication and CSRF protection are preserved.
+- Manual CSRF token entry avoids introducing additional custom
+  Swagger JavaScript or weakening backend security.
+
+The main trade-off is that Swagger UI requires an additional manual
+step before executing write operations. The Angular frontend handles
+this process automatically.
+
+## Production Considerations, Further Improvements
+
+Swagger UI and OpenAPI documentation should be restricted to authorized
+users or disabled in a production environment.
+
+They can be disabled through configuration:
 
 ```yaml
 springdoc:
@@ -178,5 +218,6 @@ springdoc:
     enabled: false
 ```
 
-Do not deploy the local demo credentials. This change does not add a
-production authentication provider, client-side session management or TLS.
+
+Production deployments should use HTTPS and appropriate identity management.
+Public demo credentials must not be used.
